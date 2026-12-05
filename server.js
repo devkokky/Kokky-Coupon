@@ -10,6 +10,8 @@ const {
   buildLayoutCss,
   LAYOUT_KEYS,
   RAW_LAYOUT_KEYS,
+  DEFAULT_TERMS,
+  normalizeTerms,
 } = require("./render_pdf");
 
 const app = express();
@@ -114,7 +116,21 @@ function parseLayoutFromBody(body) {
   return Object.keys(layout).length ? layout : null;
 }
 
+/**
+ * Terms are fixed (the artwork's own) unless the "Edit Terms & Conditions"
+ * box was ticked. Then customTerms is one bullet per line.
+ */
+function parseTermsFromBody(body) {
+  const on = ["1", "on", "true"].includes(String(body.useCustomTerms || "").toLowerCase());
+  return on ? normalizeTerms(body.customTerms) : null;
+}
+
 app.use(express.static(path.join(__dirname, "public")));
+
+/** Default wording, used to prefill the terms editor. */
+app.get("/api/default-terms", (req, res) => {
+  res.json({ terms: DEFAULT_TERMS });
+});
 app.get("/preview", async (req, res) => {
   try {
     const size = req.query.size || "small";
@@ -201,7 +217,12 @@ app.post("/api/preview-only", upload.single("couponFile"), async (req, res) => {
     const previewFilename = `preview-${stamp}.html`;
     const previewPath = path.join(downloadsDir, previewFilename);
     // No layout baked in — review page applies CSS live, then generate uses layout from form
-    const previewHtml = await generateCouponsHtml({ coupons, size, layout: null });
+    const previewHtml = await generateCouponsHtml({
+      coupons,
+      size,
+      layout: null,
+      terms: parseTermsFromBody(req.body),
+    });
     fs.writeFileSync(previewPath, previewHtml, "utf8");
 
     return res.json({
@@ -217,8 +238,8 @@ app.post("/api/preview-only", upload.single("couponFile"), async (req, res) => {
 });
 
 /**
- * Terms are printed as part of the artwork, so a coupon only carries the
- * three values the generator draws: the strip text, the date and the code.
+ * A coupon only carries the three per-voucher values: the strip text, the
+ * date and the code. Terms are shared by the whole batch (parseTermsFromBody).
  */
 function buildCouponsFromUploadBuffer(buffer, body) {
   const size = body.size || "small";
@@ -299,16 +320,18 @@ app.post("/api/generate", (req, res, next) => {
     const previewPath = path.join(downloadsDir, previewFilename);
 
     const layout = parseLayoutFromBody(req.body);
+    const terms = parseTermsFromBody(req.body);
 
     await generateCouponsPdf({
       coupons,
       size,
       layout,
+      terms,
       outputPdf: outputPath,
     });
 
     // Same HTML as PDF input — lets user review layout before downloading
-    const previewHtml = await generateCouponsHtml({ coupons, size, layout });
+    const previewHtml = await generateCouponsHtml({ coupons, size, layout, terms });
     fs.writeFileSync(previewPath, previewHtml, "utf8");
 
     // The staging upload is deliberately KEPT so you can keep nudging the

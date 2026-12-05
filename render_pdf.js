@@ -8,8 +8,11 @@
  *  - Fonts are Bestime and Skynight.
  *  - assets/bg.png is the Illustrator artwork UNMODIFIED. The "Gift Voucher"
  *    title, the "Terms & Conditions" heading and T&C bullets 1-3 are all
- *    part of that image, so none of them are generated here. Both voucher
- *    types show the same title; only the red strip text differs.
+ *    part of that image. Both voucher types show the same title; only the
+ *    red strip text differs.
+ *  - Terms are optionally editable: pass `terms` and bullets 1-3 are covered
+ *    by a white panel at render time and the custom list is drawn instead
+ *    (see termsHtml()). The image file itself is never changed.
  *  - The validity date sits inside the yellow bar.
  *  - Positions in template.html are percentages of the coupon box, so the
  *    layout tweaks below nudge things with margins rather than a grid.
@@ -184,7 +187,55 @@ function formatDisplayDate(inputDate = "") {
 const TC_EXTRA_TEXT =
   "The discount applies to regular priced items and items which are not a part of an on-going promotion";
 
-function buildPagesHtml(coupons, perPage) {
+/**
+ * The full default wording: bullets 1-3 as printed in bg.png, plus the 4th.
+ * Used to prefill the "Edit Terms & Conditions" box.
+ */
+const DEFAULT_TERMS = [
+  "The gift voucher is valid for use at all Kokky stores.",
+  "The gift voucher can only be used once",
+  "The gift voucher cannot be exchanged for cash or refunded",
+  TC_EXTRA_TEXT,
+];
+
+const MAX_TERMS = 8;
+const MAX_TERM_LENGTH = 300;
+
+/**
+ * Custom terms are OPTIONAL. Returns a clean array of bullet lines, or null
+ * to keep the artwork's own terms (the default). Accepts an array or a
+ * newline-separated string.
+ */
+function normalizeTerms(terms) {
+  if (terms == null) return null;
+  const list = Array.isArray(terms) ? terms : String(terms).split(/\r?\n/);
+  const clean = list
+    .map((t) => String(t || "").trim().slice(0, MAX_TERM_LENGTH))
+    .filter(Boolean)
+    .slice(0, MAX_TERMS);
+  return clean.length ? clean : null;
+}
+
+/** Terms markup: the artwork's (plus 4th bullet), or a fully custom list. */
+function termsHtml(terms) {
+  if (!terms) {
+    return `
+          <img class="tc-star" src="{{TC_STAR_DATA_URI}}" alt="" />
+          <p class="tc-extra">${escapeHtml(TC_EXTRA_TEXT)}</p>`;
+  }
+  const items = terms
+    .map(
+      (t) =>
+        `<li><img class="tc-list-star" src="{{TC_STAR_DATA_URI}}" alt="" />${escapeHtml(t)}</li>`,
+    )
+    .join("");
+  // The cover hides the printed bullets 1-3; the heading stays visible.
+  return `
+          <div class="tc-cover"></div>
+          <ul class="tc-list">${items}</ul>`;
+}
+
+function buildPagesHtml(coupons, perPage, terms = null) {
   const pages = [];
   for (let i = 0; i < coupons.length; i += perPage) {
     const chunk = coupons.slice(i, i + perPage);
@@ -207,8 +258,7 @@ function buildPagesHtml(coupons, perPage) {
 
           <div class="validity">Valid until ${formatDisplayDate(c.validUntil)}</div>
 
-          <img class="tc-star" src="{{TC_STAR_DATA_URI}}" alt="" />
-          <p class="tc-extra">${escapeHtml(TC_EXTRA_TEXT)}</p>
+          ${termsHtml(terms)}
 
           <div class="barcode-block">
             <div class="barcode">${barcodeSvg(c.code)}</div>
@@ -398,6 +448,23 @@ function autoFitText() {
     // The code sits under the barcode.
     const code = coupon.querySelector(".code");
     if (code) shrinkToWidth(code, code.parentElement.clientWidth);
+
+    // Custom terms must end above the barcode. Font size and line pitch
+    // shrink together so the rhythm stays the same.
+    const list = coupon.querySelector(".tc-list");
+    const block = coupon.querySelector(".barcode-block");
+    if (list && block) {
+      const available = block.offsetTop - list.offsetTop - coupon.clientHeight * 0.005;
+      const cs = getComputedStyle(list);
+      const fs0 = parseFloat(cs.fontSize);
+      const lh0 = parseFloat(cs.lineHeight);
+      let scale = 1;
+      while (list.scrollHeight > available && scale > MIN_SCALE) {
+        scale *= STEP;
+        list.style.fontSize = `${fs0 * scale}px`;
+        list.style.lineHeight = `${lh0 * scale}px`;
+      }
+    }
   });
 }
 
@@ -405,6 +472,7 @@ async function generateCouponsHtml({
   coupons,
   size = "small",
   layout = null,
+  terms = null,
   templatePath = path.join(__dirname, "template.html"),
   bgPath = path.join(__dirname, "assets", "bg.png"),
 }) {
@@ -431,7 +499,7 @@ async function generateCouponsHtml({
   `;
   const layoutCss = buildLayoutCss(layout, size);
   html = html.replace("{{CSS_VARIABLES}}", sizeCss + layoutCss);
-  html = html.replace("{{PAGES_HTML}}", buildPagesHtml(coupons, config.perPage));
+  html = html.replace("{{PAGES_HTML}}", buildPagesHtml(coupons, config.perPage, normalizeTerms(terms)));
   html = html
     .split("{{TC_STAR_DATA_URI}}")
     .join(toDataUri(path.join(__dirname, "assets", "tc-star.png")));
@@ -459,6 +527,7 @@ async function generateCouponsPdf({
   coupons,
   size = "small",
   layout = null,
+  terms = null,
   outputPdf,
   templatePath = path.join(__dirname, "template.html"),
   bgPath = path.join(__dirname, "assets", "bg.png"),
@@ -467,6 +536,7 @@ async function generateCouponsPdf({
     coupons,
     size,
     layout,
+    terms,
     templatePath,
     bgPath,
   });
@@ -504,8 +574,10 @@ async function main() {
   const size = data.size || "small";
   const layout = data.layout || null;
   const coupons = data.coupons || [];
+  // Optional: an array of bullet lines replaces the artwork's terms.
+  const terms = data.terms || null;
 
-  await generateCouponsPdf({ coupons, size, layout, outputPdf });
+  await generateCouponsPdf({ coupons, size, layout, terms, outputPdf });
   console.log(`Saved: ${outputPdf}`);
 }
 
@@ -523,6 +595,8 @@ module.exports = {
   LAYOUT_KEYS,
   RAW_LAYOUT_KEYS,
   FONT_FAMILIES,
+  DEFAULT_TERMS,
+  normalizeTerms,
   SIZES,
   ARTWORK_ASPECT,
 };

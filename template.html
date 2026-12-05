@@ -9,7 +9,8 @@
        assets/bg.png is the supplied Illustrator artwork, UNMODIFIED. Every
        fixed element lives in that image: candy pattern, red strip, white
        card, Kokky logo, "Gift Voucher" title, the yellow bar, and the first
-       three Terms & Conditions bullets. Nothing in this file draws over them.
+       three Terms & Conditions bullets. Nothing draws over them unless custom
+       terms are supplied (.tc-cover + .tc-list, at the bottom of this file).
 
        Generated on top:
          1. the gift value / discount text, rotated on the red strip
@@ -51,6 +52,14 @@
       --tc-text-r: 89.40%; /* right edge of the artwork's T&C text */
       --tc-t: 54.27%;
       --tc-star-t: 55.44%;
+
+      /* Optional custom terms: white panel over the printed bullets 1-3
+         (the heading stays), and where the first custom line starts */
+      --tc-cover-l: 56.50%;
+      --tc-cover-r: 91.50%;
+      --tc-cover-t: 30.00%;
+      --tc-cover-b: 70.60%;
+      --tc-list-t: 30.97%;
 
       /* --- Type (fraction of the coupon width) --- */
       --fs-strip: 0.0400;
@@ -221,6 +230,45 @@
       left: var(--tc-star-l);
       top: var(--tc-star-t);
       width: var(--tc-star-w);
+      height: auto;
+    }
+
+    /* ---------------- Custom Terms & Conditions (optional) -------------- */
+
+    .tc-cover {
+      position: absolute;
+      left: var(--tc-cover-l);
+      top: var(--tc-cover-t);
+      width: calc(var(--tc-cover-r) - var(--tc-cover-l));
+      height: calc(var(--tc-cover-b) - var(--tc-cover-t));
+      background: #fff;
+    }
+
+    .tc-list {
+      position: absolute;
+      left: var(--tc-text-l);
+      top: var(--tc-list-t);
+      width: calc(var(--tc-text-r) - var(--tc-text-l));
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font-family: "Skynight", sans-serif;
+      font-size: calc(var(--cw) * var(--fs-tc));
+      line-height: calc(var(--cw) * var(--lh-tc));
+      color: var(--navy);
+    }
+
+    .tc-list li {
+      position: relative;
+    }
+
+    /* Same star and offsets as the artwork's bullets, in em so they scale
+       with the text if auto-fit shrinks it. */
+    .tc-list-star {
+      position: absolute;
+      left: -1.12em;  /* (57.37% - 59.36%) of cw / --fs-tc */
+      top: 0.296em;   /* (55.44% - 54.27%) of the coupon height / --fs-tc */
+      width: 0.676em; /* --tc-star-w / --fs-tc */
       height: auto;
     }
 

@@ -189,6 +189,25 @@
       background: #fff;
     }
 
+    .terms-box {
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #fff;
+    }
+    .terms-editor { display: grid; gap: 8px; margin-top: 10px; }
+    .terms-editor[hidden] { display: none; }
+    .terms-editor textarea { min-height: 140px; line-height: 1.5; }
+    .terms-editor-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .terms-box .hint { font-size: 0.82rem; color: #6b7280; font-weight: 400; }
+    button.small { padding: 6px 12px; font-size: 0.85rem; }
+
     details.layout-tweaks {
       grid-column: 1 / -1;
       border: 1px solid var(--line);
@@ -235,7 +254,7 @@
 <body>
   <main class="card">
     <h1>Kokky Voucher Generator — candy design</h1>
-    <p>Set shared voucher details, import a code list (<code>.xlsx</code> or <code>.csv</code>), then download one combined PDF. Both voucher types use the same artwork — only the red side strip changes. Terms &amp; Conditions are part of the design and are not editable here.</p>
+    <p>Set shared voucher details, import a code list (<code>.xlsx</code> or <code>.csv</code>), then download one combined PDF. Both voucher types use the same artwork — only the red side strip changes. Terms &amp; Conditions stay as printed unless you choose to edit them.</p>
 
     <form id="couponForm">
       <fieldset class="field full voucher-type-group">
@@ -282,9 +301,26 @@
         <input id="couponFile" name="couponFile" type="file" accept=".xlsx,.csv" required />
       </div>
 
+      <div class="field full terms-box">
+        <label class="voucher-type-option">
+          <input type="checkbox" id="useCustomTerms" name="useCustomTerms" value="1" />
+          <span>
+            Edit Terms &amp; Conditions
+            <span class="hint">Leave off to keep the printed terms. Turn on to replace the bullets with your own wording — one bullet per line. The heading stays.</span>
+          </span>
+        </label>
+        <div id="customTermsWrap" class="terms-editor" hidden>
+          <textarea id="customTerms" name="customTerms" rows="6" maxlength="2400"></textarea>
+          <div class="terms-editor-foot">
+            <span class="hint">Up to 8 bullets. Long lists shrink to fit above the barcode.</span>
+            <button type="button" class="secondary small" id="resetTermsBtn">Reset to default wording</button>
+          </div>
+        </div>
+      </div>
+
       <details class="field full layout-tweaks">
         <summary>Layout tweaks (micro-adjustments)</summary>
-        <p class="layout-hint">Optional — leave blank to keep the default. All measurements are in <strong>mm</strong>; negative values move up or left. Terms &amp; Conditions are part of the artwork and have no controls here.</p>
+        <p class="layout-hint">Optional — leave blank to keep the default. All measurements are in <strong>mm</strong>; negative values move up or left.</p>
 
         <h3 class="tweak-group">Gift value / discount text (red strip)</h3>
         <div class="layout-grid">
@@ -418,6 +454,27 @@
     );
     syncVoucherFields();
 
+    /* ---- Optional custom Terms & Conditions ----------------------------- */
+    const useCustomTerms = document.getElementById("useCustomTerms");
+    const customTermsWrap = document.getElementById("customTermsWrap");
+    const customTerms = document.getElementById("customTerms");
+
+    async function fillDefaultTerms() {
+      try {
+        const res = await fetch("/api/default-terms");
+        const data = await res.json();
+        customTerms.value = (data.terms || []).join("\n");
+        saveForm();
+      } catch (_) {}
+    }
+
+    function syncTermsField() {
+      customTermsWrap.hidden = !useCustomTerms.checked;
+      if (useCustomTerms.checked && !customTerms.value.trim()) fillDefaultTerms();
+    }
+    useCustomTerms.addEventListener("change", syncTermsField);
+    document.getElementById("resetTermsBtn").addEventListener("click", fillDefaultTerms);
+
     /* ---- Remember what was typed -----------------------------------------
        Everything except the file picker (browsers won't let us refill that)
        is mirrored into sessionStorage, so coming Back from the review page
@@ -432,7 +489,10 @@
     }
 
     function saveForm() {
-      const snap = { voucherType: getVoucherType() };
+      const snap = {
+        voucherType: getVoucherType(),
+        useCustomTerms: useCustomTerms.checked,
+      };
       persistableFields().forEach((el) => {
         if (el.type === "radio" || el.type === "checkbox") return;
         snap[el.id || el.name] = el.value;
@@ -480,11 +540,16 @@
           if (radio) radio.checked = true;
           continue;
         }
+        if (k === "useCustomTerms") {
+          useCustomTerms.checked = !!v;
+          continue;
+        }
         if (Object.prototype.hasOwnProperty.call(layout, k.replace(/^layout_/, ""))) continue;
         const el = document.getElementById(k);
         if (el && el.type !== "file") el.value = v;
       }
       syncVoucherFields();
+      syncTermsField();
 
       // Open the tweaks panel if any adjustment is set, so it isn't hidden.
       if (Object.keys(layout).length) {
@@ -531,6 +596,8 @@
             giftValue: giftInput.value || "",
             validUntil: document.getElementById("validUntil").value,
             size: document.getElementById("size").value,
+            useCustomTerms: useCustomTerms.checked ? "1" : "",
+            customTerms: customTerms.value,
           }),
         );
         const q = new URLSearchParams({

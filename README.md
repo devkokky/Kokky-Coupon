@@ -46,9 +46,30 @@ are not a part of an on-going promotion") is drawn on top in Skynight, using
 printed bullets. It appears on every voucher. Its wording is `TC_EXTRA_TEXT` in
 `render_pdf.js`; position/size are the `--tc-*` variables in `template.html`.
 
-There is no Terms box on the form and no terms-related layout controls. To
-change the wording of bullets 1–3, edit the
-Illustrator file and rebuild `bg.png` (see below).
+### Editing the terms (optional)
+
+By default the terms are exactly as printed. To change them for a batch, tick
+**Edit Terms & Conditions** on the form: a box opens, prefilled with the
+current wording (all four bullets), one bullet per line. When it is on:
+
+- a white panel (`.tc-cover`) covers the printed bullets — the yellow heading
+  stays — and your lines are drawn in Skynight with the artwork's star, at the
+  same position and line pitch as the originals
+- up to 8 bullets; a long list shrinks (to the usual 55% floor) so it always
+  ends above the barcode
+- **Reset to default wording** refills the box; unticking goes back to the
+  printed artwork
+
+The setting carries over to the review page. From the CLI, add a `terms`
+array to the JSON (omit it to keep the printed terms):
+
+```json
+{ "terms": ["First bullet", "Second bullet"], "coupons": [ ... ] }
+```
+
+The default wording lives in `DEFAULT_TERMS` in `render_pdf.js`. To change
+the *printed* default permanently, edit the Illustrator file and rebuild
+`bg.png` (see below).
 
 **Both voucher types show the same "Gift Voucher" title** — it is part of the
 artwork. The only difference between them is the red strip: gift vouchers show

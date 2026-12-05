@@ -167,6 +167,8 @@
       <input type="hidden" name="giftValue" id="giftValue" />
       <input type="hidden" name="validUntil" id="validUntil" />
       <input type="hidden" name="size" id="size" />
+      <input type="hidden" name="useCustomTerms" id="useCustomTerms" />
+      <input type="hidden" name="customTerms" id="customTerms" />
       <!-- layout_* added by JS before submit -->
       <button type="submit" id="genBtn">Generate PDF with current layout</button>
     </form>
@@ -415,6 +417,8 @@
       formData.set("giftValue", document.getElementById("giftValue").value);
       formData.set("validUntil", document.getElementById("validUntil").value);
       formData.set("size", size);
+      formData.set("useCustomTerms", document.getElementById("useCustomTerms").value);
+      formData.set("customTerms", document.getElementById("customTerms").value);
       Object.entries(layoutState).forEach(([k, v]) => {
         formData.set("layout_" + k, v);
       });
