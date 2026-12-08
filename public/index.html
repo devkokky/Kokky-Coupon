@@ -189,6 +189,42 @@
       background: #fff;
     }
 
+    /* Link to the Report Giving Celebration '27 variant */
+    .variant-btn {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin: 0 0 20px;
+      padding: 12px 16px 12px 12px;
+      border-radius: 14px;
+      background: #182c48;
+      color: #fff;
+      text-decoration: none;
+      box-shadow: 0 6px 16px rgba(24, 44, 72, 0.22);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .variant-btn:hover { transform: translateY(-1px); box-shadow: 0 10px 22px rgba(24, 44, 72, 0.28); }
+    .variant-btn:focus-visible { outline: 3px solid #facf0b; outline-offset: 2px; }
+    .variant-btn__badge { display: flex; gap: 4px; flex-shrink: 0; }
+    .variant-btn__badge span {
+      padding: 6px 7px;
+      border-radius: 8px;
+      background: #facf0b;
+      color: #182c48;
+      font-weight: 800;
+      font-size: 0.82rem;
+      line-height: 1;
+    }
+    .variant-btn__text { display: grid; gap: 2px; min-width: 0; flex: 1; }
+    .variant-btn__title { font-weight: 700; font-size: 1rem; }
+    .variant-btn__sub { font-size: 0.82rem; color: #c7d2e0; }
+    .variant-btn__arrow { width: 22px; height: 22px; flex-shrink: 0; color: #facf0b; transition: transform 0.15s ease; }
+    .variant-btn:hover .variant-btn__arrow { transform: translateX(3px); }
+    @media (max-width: 560px) {
+      .variant-btn { flex-wrap: wrap; }
+      .variant-btn__arrow { display: none; }
+    }
+
     .terms-box {
       padding: 12px 14px;
       border: 1px solid var(--line);
@@ -253,6 +289,16 @@
 </head>
 <body>
   <main class="card">
+    <a class="variant-btn" href="/rgc.html">
+      <span class="variant-btn__badge" aria-hidden="true">
+        <span>10%</span><span>15%</span><span>20%</span>
+      </span>
+      <span class="variant-btn__text">
+        <span class="variant-btn__title">Report Giving Celebration '27 voucher</span>
+        <span class="variant-btn__sub">3 tear-off coupons per voucher · 6 vouchers per A4</span>
+      </span>
+      <svg class="variant-btn__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+    </a>
     <h1>Kokky Voucher Generator — candy design</h1>
     <p>Set shared voucher details, import a code list (<code>.xlsx</code> or <code>.csv</code>), then download one combined PDF. Both voucher types use the same artwork — only the red side strip changes. Terms &amp; Conditions stay as printed unless you choose to edit them.</p>
 

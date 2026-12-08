@@ -589,6 +589,9 @@ if (require.main === module) {
 }
 
 module.exports = {
+  escapeHtml,
+  formatDisplayDate,
+  fontFaceCss,
   generateCouponsPdf,
   generateCouponsHtml,
   buildLayoutCss,
