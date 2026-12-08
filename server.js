@@ -13,6 +13,13 @@ const {
   DEFAULT_TERMS,
   normalizeTerms,
 } = require("./render_pdf");
+const {
+  generateRgcHtml,
+  generateRgcPdf,
+  normalizeRgcTerms,
+  RGC_DEFAULT_TERMS,
+  PER_PAGE: RGC_PER_PAGE,
+} = require("./render_rgc");
 
 const app = express();
 // 3001 by default so the v1 generator can keep running on 3000 alongside this.
@@ -32,7 +39,7 @@ function sweepDownloads() {
   let removed = 0;
   try {
     for (const name of fs.readdirSync(downloadsDir)) {
-      if (!/^(staging-.*\.upload|preview-.*\.html|coupons-.*\.pdf)$/.test(name)) continue;
+      if (!/^(staging-.*\.upload|preview-.*\.html|coupons-.*\.pdf|rgc-.*\.(pdf|html))$/.test(name)) continue;
       const full = path.join(downloadsDir, name);
       try {
         if (fs.statSync(full).mtimeMs < cutoff) {
@@ -353,6 +360,118 @@ app.post("/api/generate", (req, res, next) => {
         ? "Chromium is not installed for Playwright. Run: npx playwright install chromium"
         : `Failed to generate PDF${detail ? ": " + detail : "."}`,
     });
+  }
+});
+
+/* ---------------------------------------------------------------------------
+ * Report Giving Celebration '27 voucher (3-in-1: 10% / 15% / 20% off).
+ * Page: /rgc.html. Each voucher needs three codes, one per coupon.
+ * ------------------------------------------------------------------------- */
+
+/** Header names accepted for the three coupon columns, after normalising. */
+const RGC_COLUMN_NAMES = [
+  ["10", "10%", "10off", "code10", "code1", "coupon1", "10percent"],
+  ["15", "15%", "15off", "code15", "code2", "coupon2", "15percent"],
+  ["20", "20%", "20off", "code20", "code3", "coupon3", "20percent"],
+];
+
+/**
+ * Codes for the RGC voucher, as [[c10, c15, c20], ...]. Two layouts:
+ *  - three columns (10% / 15% / 20%, or Code1 / Code2 / Code3): one row = one voucher
+ *  - one code column (or no header): codes taken three at a time, in order
+ */
+function parseRgcVouchers(fileBuffer) {
+  const workbook = XLSX.read(fileBuffer, { type: "buffer", raw: false });
+  const sheet = workbook.Sheets[workbook.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+  const norm = (k) => String(k).toLowerCase().replace(/[^a-z0-9%]/g, "");
+  if (rows.length) {
+    const keys = Object.keys(rows[0]);
+    const cols = RGC_COLUMN_NAMES.map((names) => keys.find((k) => names.includes(norm(k))));
+    if (cols.every(Boolean)) {
+      const sets = rows
+        .map((row) => cols.map((c) => String(row[c] || "").trim()))
+        .filter((set) => set.some(Boolean));
+      const incomplete = sets.findIndex((set) => set.some((c) => !c));
+      if (incomplete !== -1) {
+        throw new Error(`Row ${incomplete + 2} is missing a code — every voucher needs all three.`);
+      }
+      return sets;
+    }
+  }
+  const codes = parseCouponCodes(fileBuffer);
+  if (codes.length % 3 !== 0) {
+    throw new Error(
+      `Found ${codes.length} codes, which is not a multiple of 3. Each voucher takes three codes (10%, 15%, 20%) — or use three columns named 10%, 15% and 20%.`,
+    );
+  }
+  const sets = [];
+  for (let i = 0; i < codes.length; i += 3) sets.push(codes.slice(i, i + 3));
+  return sets;
+}
+
+function buildRgcVouchers(buffer, body) {
+  const validUntil = String(body.validUntil || "").trim();
+  if (!validUntil) throw new Error("Choose the Valid Until date.");
+  const sets = parseRgcVouchers(buffer);
+  if (sets.length === 0) throw new Error("No codes found in the uploaded file.");
+  return sets.map((codes) => ({ codes, validUntil }));
+}
+
+/** Printed RGC wording, used to prefill its terms editor. */
+app.get("/api/rgc/default-terms", (req, res) => {
+  res.json({ terms: RGC_DEFAULT_TERMS });
+});
+
+/** RGC terms stay as printed unless "Edit Terms & Conditions" was ticked. */
+function parseRgcTermsFromBody(body) {
+  const on = ["1", "on", "true"].includes(String(body.useCustomTerms || "").toLowerCase());
+  return on ? normalizeRgcTerms(body.customTerms) : null;
+}
+
+/** Sample sheet with the designer's codes, for a quick look. */
+app.get("/rgc/preview", async (req, res) => {
+  try {
+    const voucher = {
+      codes: ["044b-6331-4029", "0441-6494-431a", "044f-f632-4c60"],
+      validUntil: "2027-01-17",
+    };
+    res.send(await generateRgcHtml({ vouchers: Array(RGC_PER_PAGE).fill(voucher) }));
+  } catch (error) {
+    console.error(error);
+    res.status(500).send("Error generating preview");
+  }
+});
+
+app.post("/api/rgc/generate", upload.single("couponFile"), async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: "Please upload an .xlsx or .csv file." });
+    }
+    let vouchers;
+    try {
+      vouchers = buildRgcVouchers(req.file.buffer, req.body);
+    } catch (e) {
+      return res.status(400).json({ error: e.message || "Invalid input." });
+    }
+    const terms = parseRgcTermsFromBody(req.body);
+    const stamp = Date.now();
+    const pdfName = `rgc-${stamp}.pdf`;
+    const htmlName = `rgc-${stamp}.html`;
+    await generateRgcPdf({ vouchers, terms, outputPdf: path.join(downloadsDir, pdfName) });
+    fs.writeFileSync(path.join(downloadsDir, htmlName), await generateRgcHtml({ vouchers, terms }), "utf8");
+    return res.json({
+      file: `/downloads/${pdfName}`,
+      preview: `/downloads/${htmlName}`,
+      count: vouchers.length,
+      pages: Math.ceil(vouchers.length / RGC_PER_PAGE),
+      customTerms: !!terms,
+    });
+  } catch (error) {
+    console.error(error);
+    const detail = error && error.message ? String(error.message).split("\n")[0] : "";
+    if (/too long to fit/.test(detail)) return res.status(400).json({ error: detail });
+    return res.status(500).json({ error: `Failed to generate PDF${detail ? ": " + detail : "."}` });
   }
 });
 

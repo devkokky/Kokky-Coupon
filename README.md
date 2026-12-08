@@ -210,3 +210,114 @@ If elements move within the design, re-measure and update the `:root` anchors.
 
 Strip text reads bottom-to-top. Swap `rotate(-90deg)` to `rotate(90deg)` in
 `.strip-text` for top-to-bottom.
+
+---
+
+# Report Giving Celebration '27 voucher (3-in-1)
+
+A second variant: one voucher (121.13 × 64.49 mm) with three tear-off
+coupons, **10%, 15% and 20% off**, each with its own code and barcode. Six
+vouchers per A4, turned 90° on the sheet, laid out exactly as the designer's
+sample `assets/rgc/RGC Voucher Final v6 A4.pdf`.
+
+Open **http://localhost:3001/rgc.html** (linked from the main page), pick the
+Valid Until date, upload the codes and press **Generate PDF**. **See sample
+sheet** shows the designer's codes and date.
+
+## Code file
+
+Either layout works (`.xlsx` or `.csv`):
+
+| Layout | Meaning |
+|---|---|
+| Three columns `10%`, `15%`, `20%` (or `Code1`/`Code2`/`Code3`) | one row = one voucher |
+| One `Code` column (or no header) | codes used three at a time, in order: 1st → 10%, 2nd → 15%, 3rd → 20%, 4th starts the next voucher. The count must be a multiple of 3. |
+
+Codes are printed exactly as given (case kept). From the CLI:
+
+```bash
+node render_rgc.js rgc.json rgc-vouchers.pdf
+```
+
+```json
+{ "vouchers": [ { "codes": ["044b-6331-4029", "0441-6494-431a", "044f-f632-4c60"], "validUntil": "2027-01-17" } ] }
+```
+
+## Editing the terms (optional)
+
+The terms are printed as designed. To change them for a batch, tick **Edit
+Terms & Conditions** on the page: the box prefills with the printed wording,
+one bullet per line (up to 8). **Reset to printed wording** refills it.
+
+When the wording is changed, a white panel covers the printed bullets (the
+"Terms & Conditions" heading stays) and the new bullets are drawn in the same
+Skynight size, colour, line pitch and two columns, with the artwork's own
+star bullets — the first half of the bullets in the left column, the rest on
+the right. Long wording wraps within its column, and if it still runs past
+the card everything shrinks together (down to 55%). If even that is not
+enough, generating stops with "too long to fit" rather than printing off the
+card. Ticking the box and changing nothing keeps the printed artwork.
+
+The custom layout is checked against the artwork: drawing the printed wording
+through it lands every line and star within 0.06 pt of the printed ones (see
+`tools/check_rgc_against_sample.py`). From the CLI, add `"terms": [...]` to
+the JSON.
+
+## What is generated, and what is artwork
+
+| Fixed (the designer's vector artwork, `assets/rgc/bg.svg`) | Generated per voucher |
+|---|---|
+| Pattern, card, logo, title, coupons, 10/15/20% art, numbers 1–3, perforations, terms, the grey cut frame | "Valid until 17 Jan 2027" — Skynight 7.106 pt, `#092d4c` |
+| | 3 × Code 128 barcode + code — DejaVu Sans Mono |
+| | Custom terms, only when edited (see above) |
+
+`bg.svg` is cut straight out of the sample by `tools/build_rgc_background.py`:
+the top-left voucher, with only the date text and the barcode marks deleted,
+turned to landscape, text as outlines. The same tool measures every position
+and size from the PDF into `assets/rgc/rgc-geometry.json` — `render_rgc.js`
+has no hand-typed coordinates. Each page is one SVG in PDF points, so those
+numbers land on the page unchanged.
+
+Barcodes match the sample's encoding exactly: Code 128 kept in code set B
+(bwip-js `newencoder` + `suppressc`), so a 14-character code is 189 modules,
+like the sample. Each coupon keeps the sample's own module width (they differ
+very slightly — 0.4277 / 0.4290 / 0.4310 pt — as the designer placed them). A
+longer code is narrowed to fit the same length; a shorter one stays at that
+width, centred. The date always uses three-letter months (`30 Sep 2027`,
+never `Sept`).
+
+## Tests
+
+```bash
+npm test
+```
+
+Checks the barcodes bar-for-bar against widths read from the sample
+(`test/fixtures/rgc-sample-barcodes.json`), the sheet geometry, dates,
+escaping, paging (6 per page) and that a PDF renders.
+
+For a full comparison of a generated sheet against the sample itself:
+
+```bash
+pip install pymupdf numpy
+node render_rgc.js rgc.json /tmp/rgc-check.pdf
+python3 tools/check_rgc_against_sample.py /tmp/rgc-check.pdf
+```
+
+It compares every barcode bar edge (vector, limit 0.02 pt) and the ink box of
+each element on all six vouchers at 1200 dpi (limit 0.1 pt). Current result:
+bars within 0.01 pt, every element within 0.06 pt (one 1200 dpi pixel,
+0.02 mm).
+
+## New sample from the designer
+
+Replace `assets/rgc/RGC Voucher Final v6 A4.pdf`, update `SAMPLE_CODES` in
+`tools/build_rgc_background.py` if the codes on it changed, then:
+
+```bash
+pip install pymupdf fonttools
+python3 tools/build_rgc_background.py
+```
+
+`assets/rgc/DejaVuSansMono.ttf` is the code font used on the sample (the
+default of common barcode tools); its licence is `assets/rgc/LICENSE_DEJAVU`.

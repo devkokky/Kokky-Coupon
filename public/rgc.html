@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RGC Voucher Generator</title>
+  <style>
+    :root {
+      --bg: #f4f1ea;
+      --panel: #fffdf8;
+      --ink: #1f2937;
+      --accent: #0f766e;
+      --accent-2: #115e59;
+      --line: #d6d3d1;
+      --error: #b91c1c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      background: radial-gradient(circle at top right, #e4efe9, var(--bg));
+      color: var(--ink);
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px 16px;
+    }
+    .card {
+      width: min(920px, 100%);
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
+    }
+    nav { margin: 0 0 16px; }
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px 7px 10px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: #fff;
+      color: var(--ink);
+      font-size: 0.88rem;
+      font-weight: 600;
+      text-decoration: none;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .back-btn:hover { border-color: var(--accent); background: #f0fdfa; }
+    .back-btn svg { width: 16px; height: 16px; color: var(--accent); }
+    .terms-box { padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+    .terms-box > label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+    .terms-box > label input { width: auto; margin-top: 3px; }
+    .terms-box .sub { display: block; font-size: 0.82rem; color: #6b7280; font-weight: 400; margin-top: 2px; }
+    .terms-editor { display: grid; gap: 8px; margin-top: 10px; }
+    .terms-editor[hidden] { display: none; }
+    textarea {
+      width: 100%;
+      min-height: 130px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      font: inherit;
+      line-height: 1.5;
+      resize: vertical;
+    }
+    .terms-editor-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    button.small { padding: 6px 12px; font-size: 0.85rem; }
+    h1 { margin: 0 0 8px; font-size: clamp(1.4rem, 3vw, 2rem); }
+    p { margin: 0 0 20px; color: #4b5563; }
+    form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .field { display: grid; gap: 6px; }
+    .full { grid-column: 1 / -1; }
+    label { font-size: 0.9rem; font-weight: 600; }
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      font: inherit;
+      background: #fff;
+    }
+    .hint { font-size: 0.85rem; color: #6b7280; margin: 0; }
+    .hint code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; }
+    .actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    button, .download-link {
+      border: 0;
+      border-radius: 10px;
+      padding: 11px 18px;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--accent);
+      color: #fff;
+      text-decoration: none;
+    }
+    button:hover, .download-link:hover { background: var(--accent-2); }
+    button.secondary { background: #fff; color: var(--accent); border: 1px solid var(--accent); }
+    button:disabled { opacity: 0.6; cursor: wait; }
+    .message { grid-column: 1 / -1; min-height: 1.4em; font-size: 0.95rem; }
+    .message.error { color: var(--error); }
+    .preview-section { grid-column: 1 / -1; display: none; gap: 8px; }
+    .preview-section.visible { display: grid; }
+    .preview-section h2 { margin: 0; font-size: 1.1rem; }
+    iframe { width: 100%; height: 75vh; border: 1px solid var(--line); border-radius: 12px; background: #e5e7eb; }
+    @media (max-width: 640px) { form { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <nav>
+      <a class="back-btn" href="/">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+        Gift &amp; discount vouchers
+      </a>
+    </nav>
+    <h1>Report Giving Celebration '27 voucher</h1>
+    <p>Three tear-off coupons on one voucher — 10%, 15% and 20% off — each with its own code. Six vouchers per A4, laid out exactly as the designer's sample. Only the date and the codes change; the terms stay as printed unless you choose to edit them.</p>
+
+    <form id="rgcForm">
+      <div class="field">
+        <label for="validUntil">Valid Until</label>
+        <input id="validUntil" name="validUntil" type="date" required />
+      </div>
+
+      <div class="field">
+        <label for="couponFile">Code file (.xlsx or .csv)</label>
+        <input id="couponFile" name="couponFile" type="file" accept=".xlsx,.xls,.csv" required />
+      </div>
+
+      <p class="hint full">
+        Either three columns named <code>10%</code>, <code>15%</code> and <code>20%</code> (one row per voucher),
+        or a single <code>Code</code> column — codes are then used three at a time, in order
+        (1st → 10%, 2nd → 15%, 3rd → 20%, 4th starts the next voucher).
+      </p>
+
+      <div class="field full terms-box">
+        <label>
+          <input type="checkbox" id="useCustomTerms" name="useCustomTerms" value="1" />
+          <span>
+            Edit Terms &amp; Conditions
+            <span class="sub">Leave off to keep the printed terms. Turn on to use your own wording — one bullet per line, up to 8. The heading and star bullets stay; long wording wraps and shrinks to fit the card.</span>
+          </span>
+        </label>
+        <div id="customTermsWrap" class="terms-editor" hidden>
+          <textarea id="customTerms" name="customTerms" rows="5" maxlength="2400"></textarea>
+          <div class="terms-editor-foot">
+            <span class="sub">The first half of the bullets go in the left column, the rest on the right — like the printed terms.</span>
+            <button type="button" class="secondary small" id="resetTermsBtn">Reset to printed wording</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="sampleBtn" type="button" class="secondary">See sample sheet</button>
+        <button id="generateBtn" type="submit">Generate PDF</button>
+        <a id="downloadLink" class="download-link" href="#" hidden>Download PDF</a>
+      </div>
+
+      <div id="message" class="message" aria-live="polite"></div>
+
+      <section id="previewSection" class="preview-section" aria-label="Voucher preview">
+        <h2 id="previewTitle">Preview</h2>
+        <iframe id="previewFrame" title="Voucher preview" sandbox="allow-same-origin allow-scripts"></iframe>
+      </section>
+    </form>
+  </main>
+
+  <script>
+    const form = document.getElementById("rgcForm");
+    const message = document.getElementById("message");
+    const downloadLink = document.getElementById("downloadLink");
+    const generateBtn = document.getElementById("generateBtn");
+    const previewSection = document.getElementById("previewSection");
+    const previewFrame = document.getElementById("previewFrame");
+    const previewTitle = document.getElementById("previewTitle");
+    const validUntil = document.getElementById("validUntil");
+
+    try {
+      const saved = localStorage.getItem("rgcValidUntil");
+      if (saved) validUntil.value = saved;
+    } catch (_) {}
+    validUntil.addEventListener("change", () => {
+      try { localStorage.setItem("rgcValidUntil", validUntil.value); } catch (_) {}
+    });
+
+    /* ---- Optional custom Terms & Conditions ---------------------------- */
+    const useCustomTerms = document.getElementById("useCustomTerms");
+    const customTermsWrap = document.getElementById("customTermsWrap");
+    const customTerms = document.getElementById("customTerms");
+
+    async function fillDefaultTerms() {
+      try {
+        const res = await fetch("/api/rgc/default-terms");
+        const data = await res.json();
+        customTerms.value = (data.terms || []).join("\n");
+        saveTerms();
+      } catch (_) {}
+    }
+    function saveTerms() {
+      try {
+        localStorage.setItem("rgcTerms", JSON.stringify({ on: useCustomTerms.checked, text: customTerms.value }));
+      } catch (_) {}
+    }
+    function syncTermsField() {
+      customTermsWrap.hidden = !useCustomTerms.checked;
+      if (useCustomTerms.checked && !customTerms.value.trim()) fillDefaultTerms();
+    }
+    try {
+      const saved = JSON.parse(localStorage.getItem("rgcTerms") || "null");
+      if (saved) { useCustomTerms.checked = !!saved.on; customTerms.value = saved.text || ""; }
+    } catch (_) {}
+    syncTermsField();
+    useCustomTerms.addEventListener("change", () => { syncTermsField(); saveTerms(); });
+    customTerms.addEventListener("input", saveTerms);
+    document.getElementById("resetTermsBtn").addEventListener("click", fillDefaultTerms);
+
+    function showPreview(src, title) {
+      previewTitle.textContent = title;
+      previewFrame.src = src;
+      previewSection.classList.add("visible");
+      previewSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    document.getElementById("sampleBtn").addEventListener("click", () => {
+      showPreview("/rgc/preview", "Sample sheet — the designer's codes and date");
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      message.textContent = "Generating PDF…";
+      message.className = "message";
+      downloadLink.hidden = true;
+      generateBtn.disabled = true;
+      try {
+        const res = await fetch("/api/rgc/generate", { method: "POST", body: new FormData(form) });
+        const raw = await res.text();
+        let data;
+        try { data = JSON.parse(raw); } catch (_) {
+          throw new Error(`Server returned an unexpected response (HTTP ${res.status}).`);
+        }
+        if (!res.ok) throw new Error(data.error || `Request failed (HTTP ${res.status})`);
+
+        downloadLink.href = data.file;
+        downloadLink.setAttribute("download", "rgc-vouchers.pdf");
+        downloadLink.hidden = false;
+        const tmp = document.createElement("a");
+        tmp.href = data.file;
+        tmp.download = "rgc-vouchers.pdf";
+        document.body.appendChild(tmp);
+        tmp.click();
+        tmp.remove();
+
+        showPreview(data.preview, `Preview — ${data.count} voucher${data.count === 1 ? "" : "s"} on ${data.pages} page${data.pages === 1 ? "" : "s"}${data.customTerms ? ", custom terms" : ""}`);
+        message.textContent = `Generated ${data.count} vouchers — downloading.`;
+      } catch (e) {
+        message.textContent = e.message;
+        message.className = "message error";
+      } finally {
+        generateBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
