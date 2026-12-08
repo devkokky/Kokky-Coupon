@@ -347,9 +347,17 @@ function termsScript() {
 <\/script>`;
 }
 
+/**
+ * Chromium on Linux hints fonts by default, which snaps glyph advances to
+ * whole pixels. At the codes' 4.6 pt that drifts a 14-character code by up to
+ * 1.5 pt (seen on the server, not on a Mac). Hinting off keeps the text
+ * positioned exactly as measured from the sample on every platform.
+ */
+const CHROMIUM_ARGS = ["--font-render-hinting=none"];
+
 async function generateRgcPdf({ vouchers, terms = null, forceTerms = false, outputPdf }) {
   const html = await generateRgcHtml({ vouchers, terms, forceTerms });
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ args: CHROMIUM_ARGS });
   try {
     const page = await browser.newPage();
     await page.setContent(html, { waitUntil: "load" });
@@ -390,6 +398,7 @@ module.exports = {
   formatRgcDate,
   normalizeRgcTerms,
   RGC_DEFAULT_TERMS,
+  CHROMIUM_ARGS,
   code128Sbs,
   RGC_DISCOUNTS,
   PER_PAGE,

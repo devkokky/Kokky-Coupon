@@ -19,6 +19,7 @@ const {
   formatRgcDate,
   normalizeRgcTerms,
   RGC_DEFAULT_TERMS,
+  CHROMIUM_ARGS,
   code128Sbs,
   GEOMETRY,
   PER_PAGE,
@@ -136,7 +137,7 @@ test("terms: at most 8 bullets", () => {
 async function layOut(terms) {
   const { chromium } = require("playwright");
   const html = await generateRgcHtml({ vouchers: [SAMPLE], terms });
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ args: CHROMIUM_ARGS });
   try {
     const page = await browser.newPage();
     await page.setContent(html, { waitUntil: "load" });
