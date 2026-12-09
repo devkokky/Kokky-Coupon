@@ -411,11 +411,17 @@ function parseRgcVouchers(fileBuffer) {
 }
 
 function buildRgcVouchers(buffer, body) {
+  const validFrom = String(body.validFrom || "").trim();
   const validUntil = String(body.validUntil || "").trim();
+  if (!validFrom) throw new Error("Choose the Valid From date.");
   if (!validUntil) throw new Error("Choose the Valid Until date.");
+  const iso = /^\d{4}-\d{2}-\d{2}$/;
+  if (iso.test(validFrom) && iso.test(validUntil) && validFrom > validUntil) {
+    throw new Error("Valid From must be on or before Valid Until.");
+  }
   const sets = parseRgcVouchers(buffer);
   if (sets.length === 0) throw new Error("No codes found in the uploaded file.");
-  return sets.map((codes) => ({ codes, validUntil }));
+  return sets.map((codes) => ({ codes, validFrom, validUntil }));
 }
 
 /** Printed RGC wording, used to prefill its terms editor. */
@@ -434,6 +440,7 @@ app.get("/rgc/preview", async (req, res) => {
   try {
     const voucher = {
       codes: ["044b-6331-4029", "0441-6494-431a", "044f-f632-4c60"],
+      validFrom: "2026-12-16",
       validUntil: "2027-01-17",
     };
     res.send(await generateRgcHtml({ vouchers: Array(RGC_PER_PAGE).fill(voucher) }));

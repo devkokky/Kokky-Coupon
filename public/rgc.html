@@ -117,15 +117,20 @@
       </a>
     </nav>
     <h1>Report Giving Celebration '27 voucher</h1>
-    <p>Three tear-off coupons on one voucher — 10%, 15% and 20% off — each with its own code. Six vouchers per A4, laid out exactly as the designer's sample. Only the date and the codes change; the terms stay as printed unless you choose to edit them.</p>
+    <p>Three tear-off coupons on one voucher — 10%, 15% and 20% off — each with its own code. Six vouchers per A4, laid out exactly as the designer's sample. Only the dates and the codes change; the terms stay as printed unless you choose to edit them.</p>
 
     <form id="rgcForm">
+      <div class="field">
+        <label for="validFrom">Valid From</label>
+        <input id="validFrom" name="validFrom" type="date" required />
+      </div>
+
       <div class="field">
         <label for="validUntil">Valid Until</label>
         <input id="validUntil" name="validUntil" type="date" required />
       </div>
 
-      <div class="field">
+      <div class="field full">
         <label for="couponFile">Code file (.xlsx or .csv)</label>
         <input id="couponFile" name="couponFile" type="file" accept=".xlsx,.xls,.csv" required />
       </div>
@@ -176,15 +181,22 @@
     const previewSection = document.getElementById("previewSection");
     const previewFrame = document.getElementById("previewFrame");
     const previewTitle = document.getElementById("previewTitle");
+    const validFrom = document.getElementById("validFrom");
     const validUntil = document.getElementById("validUntil");
 
-    try {
-      const saved = localStorage.getItem("rgcValidUntil");
-      if (saved) validUntil.value = saved;
-    } catch (_) {}
-    validUntil.addEventListener("change", () => {
-      try { localStorage.setItem("rgcValidUntil", validUntil.value); } catch (_) {}
-    });
+    for (const [input, key] of [[validFrom, "rgcValidFrom"], [validUntil, "rgcValidUntil"]]) {
+      try {
+        const saved = localStorage.getItem(key);
+        if (saved) input.value = saved;
+      } catch (_) {}
+      input.addEventListener("change", () => {
+        try { localStorage.setItem(key, input.value); } catch (_) {}
+      });
+    }
+    // Valid Until can't be before Valid From
+    const syncMin = () => { validUntil.min = validFrom.value || ""; };
+    validFrom.addEventListener("change", syncMin);
+    syncMin();
 
     /* ---- Optional custom Terms & Conditions ---------------------------- */
     const useCustomTerms = document.getElementById("useCustomTerms");
@@ -225,7 +237,7 @@
     }
 
     document.getElementById("sampleBtn").addEventListener("click", () => {
-      showPreview("/rgc/preview", "Sample sheet — the designer's codes and date");
+      showPreview("/rgc/preview", "Sample sheet — the designer's codes and dates");
     });
 
     form.addEventListener("submit", async (event) => {
