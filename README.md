@@ -217,12 +217,13 @@ Strip text reads bottom-to-top. Swap `rotate(-90deg)` to `rotate(90deg)` in
 
 A second variant: one voucher (121.13 × 64.49 mm) with three tear-off
 coupons, **10%, 15% and 20% off**, each with its own code and barcode. Six
-vouchers per A4, turned 90° on the sheet, laid out exactly as the designer's
-sample `assets/rgc/RGC Voucher Final v6 A4.pdf`.
+vouchers per A4, turned 90° on the sheet. The voucher is exactly the
+designer's `assets/rgc/RGC Voucher v7.pdf`; the sheet layout (positions of the
+six) is from the earlier `RGC Voucher Final v6 A4.pdf`.
 
 Open **http://localhost:3001/rgc.html** (linked from the main page), pick the
-Valid Until date, upload the codes and press **Generate PDF**. **See sample
-sheet** shows the designer's codes and date.
+Valid From and Valid Until dates, upload the codes and press **Generate PDF**. **See sample
+sheet** shows the designer's codes and dates.
 
 ## Code file
 
@@ -240,7 +241,7 @@ node render_rgc.js rgc.json rgc-vouchers.pdf
 ```
 
 ```json
-{ "vouchers": [ { "codes": ["044b-6331-4029", "0441-6494-431a", "044f-f632-4c60"], "validUntil": "2027-01-17" } ] }
+{ "vouchers": [ { "codes": ["044b-6331-4029", "0441-6494-431a", "044f-f632-4c60"], "validFrom": "2026-12-16", "validUntil": "2027-01-17" } ] }
 ```
 
 ## Editing the terms (optional)
@@ -267,13 +268,14 @@ the JSON.
 
 | Fixed (the designer's vector artwork, `assets/rgc/bg.svg`) | Generated per voucher |
 |---|---|
-| Pattern, card, logo, title, coupons, 10/15/20% art, numbers 1–3, perforations, terms, the grey cut frame | "Valid until 17 Jan 2027" — Skynight 7.106 pt, `#092d4c` |
+| Pattern, card, logo, title, coupons, 10/15/20% art, "1st/2nd/3rd visit" tags, perforations, terms, the grey cut frame | "Valid from 16 Dec 2026" / "to 17 Jan 2027" — two centred lines, Skynight 6.731 pt, `#092d4c` |
 | | 3 × Code 128 barcode + code — DejaVu Sans Mono |
 | | Custom terms, only when edited (see above) |
 
 `bg.svg` is cut straight out of the sample by `tools/build_rgc_background.py`:
-the top-left voucher, with only the date text and the barcode marks deleted,
-turned to landscape, text as outlines. The same tool measures every position
+the voucher, with only the date text and the barcode marks deleted, text as
+outlines. The date baselines are read from the drawn ink (Illustrator draws
+the second line 0.075 pt below its reported origin). The same tool measures every position
 and size from the PDF into `assets/rgc/rgc-geometry.json` — `render_rgc.js`
 has no hand-typed coordinates. Each page is one SVG in PDF points, so those
 numbers land on the page unchanged.
@@ -305,17 +307,21 @@ python3 tools/check_rgc_against_sample.py /tmp/rgc-check.pdf
 ```
 
 It compares every barcode bar edge (vector, limit 0.02 pt) and the ink box of
-each element on all six vouchers at 1200 dpi (limit 0.1 pt). Current result:
-bars within 0.01 pt, every element within 0.06 pt (one 1200 dpi pixel,
-0.02 mm).
+each element on all six vouchers at 2400 dpi, edges read to a fraction of a
+pixel (limit 0.1 pt). The sample is a single landscape voucher, so each
+voucher on the sheet is compared in its own coordinates. Current result: bars
+within 0.01 pt, every element within 0.06 pt (0.02 mm), for both the printed
+and the custom-terms layout.
 
 ## New sample from the designer
 
-Replace `assets/rgc/RGC Voucher Final v6 A4.pdf`, update `SAMPLE_CODES` in
+Put the new PDF in `assets/rgc/`, point `SAMPLE` at it in
+`tools/build_rgc_background.py` (and in `tools/check_rgc_against_sample.py`),
+update `SAMPLE_CODES` in
 `tools/build_rgc_background.py` if the codes on it changed, then:
 
 ```bash
-pip install pymupdf fonttools
+pip install pymupdf fonttools numpy
 python3 tools/build_rgc_background.py
 ```
 

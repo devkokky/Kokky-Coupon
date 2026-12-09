@@ -4,7 +4,7 @@
  * One voucher (121.13 x 64.49 mm) carries three tear-off coupons, 10%, 15%
  * and 20% off, each with its own code and barcode. Six vouchers per A4,
  * turned 90° on the sheet, exactly as in the designer's sample
- * (assets/rgc/RGC Voucher Final v6 A4.pdf).
+ * (assets/rgc/RGC Voucher v7.pdf; the sheet layout is from v6).
  *
  * How it stays exact:
  *  - assets/rgc/bg.svg is the designer's own vector artwork, cut out of the
@@ -17,7 +17,7 @@
  *  - Barcodes are Code 128 forced to code set B (the same encoding as the
  *    sample's barcodes), set in DejaVu Sans Mono underneath, centred.
  *
- * Input: [{ codes: [code10, code15, code20], validUntil: "2027-01-17" }, ...]
+ * Input: [{ codes: [code10, code15, code20], validFrom: "2026-12-16", validUntil: "2027-01-17" }, ...]
  */
 
 const fs = require("fs");
@@ -255,7 +255,7 @@ function voucherSvg(v, slot, terms) {
   return `
     <g class="rgc-voucher" transform="${place}">
       <use href="#rgc-bg" x="${n(bg.x)}" y="${n(bg.y)}" width="${bg.width}" height="${bg.height}"/>
-      <text class="rgc-validity" x="${val.centerX}" y="${val.baselineY}" font-size="${val.size}" fill="${val.color}" text-anchor="middle">Valid until ${escapeHtml(formatRgcDate(v.validUntil))}</text>${termsSvg(terms)}${barcodes}
+      <text class="rgc-validity" font-size="${val.size}" fill="${val.color}" text-anchor="middle"><tspan x="${val.centerX[0]}" y="${val.baselines[0]}">Valid from ${escapeHtml(formatRgcDate(v.validFrom))}</tspan><tspan x="${val.centerX[1]}" y="${val.baselines[1]}">to ${escapeHtml(formatRgcDate(v.validUntil))}</tspan></text>${termsSvg(terms)}${barcodes}
     </g>`;
 }
 
@@ -272,7 +272,12 @@ function normalizeVouchers(vouchers) {
     if (codes.some((c) => /[^\x20-\x7e]/.test(c))) {
       throw new Error(`Voucher ${i + 1}: codes may only use plain letters, digits and symbols.`);
     }
-    return { codes, validUntil: String((v && v.validUntil) || "").trim() };
+    const validFrom = String((v && v.validFrom) || "").trim();
+    const validUntil = String((v && v.validUntil) || "").trim();
+    if (!validFrom || !validUntil) {
+      throw new Error(`Voucher ${i + 1} needs both dates: valid from and valid until.`);
+    }
+    return { codes, validFrom, validUntil };
   });
 }
 

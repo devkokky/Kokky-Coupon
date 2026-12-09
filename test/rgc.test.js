@@ -28,6 +28,7 @@ const {
 const fixture = require("./fixtures/rgc-sample-barcodes.json");
 const SAMPLE = {
   codes: fixture.barcodes.map((b) => b.code),
+  validFrom: "2026-12-16",
   validUntil: "2027-01-17",
 };
 
@@ -47,9 +48,16 @@ test("geometry matches the sample's sheet: 6 vouchers of 121.13 x 64.49 mm", () 
   assert.equal(GEOMETRY.validity.font, "Skynight");
 });
 
-test("validity line reads like the sample", async () => {
+test("validity reads like the sample, on two lines", async () => {
   const html = await generateRgcHtml({ vouchers: [SAMPLE] });
-  assert.match(html, />Valid until 17 Jan 2027</);
+  assert.match(html, />Valid from 16 Dec 2026<\/tspan>/);
+  assert.match(html, />to 17 Jan 2027<\/tspan>/);
+  assert.deepEqual(GEOMETRY.validity.lines, ["Valid from 16 Dec 2026", "to 17 Jan 2027"]);
+});
+
+test("both dates are required", () => {
+  assert.throws(() => normalizeVouchers([{ codes: SAMPLE.codes, validUntil: "2027-01-17" }]), /both dates/);
+  assert.throws(() => normalizeVouchers([{ codes: SAMPLE.codes, validFrom: "2026-12-16" }]), /both dates/);
 });
 
 test("dates use three-letter months and never shift a day", () => {
@@ -83,7 +91,7 @@ test("artwork is embedded once, however many vouchers", async () => {
 
 test("codes are escaped", async () => {
   const html = await generateRgcHtml({
-    vouchers: [{ codes: ["<a>", "b&c", "d"], validUntil: "2027-01-17" }],
+    vouchers: [{ codes: ["<a>", "b&c", "d"], validFrom: "2026-12-16", validUntil: "2027-01-17" }],
   });
   assert.ok(html.includes("&lt;a&gt;") && html.includes("b&amp;c"));
   assert.ok(!html.includes("<a></text>"));
@@ -91,7 +99,7 @@ test("codes are escaped", async () => {
 
 test("a longer code is narrowed to fit the sample's barcode length", async () => {
   const long = "ABCDEFGHIJKLMNOPQRSTUVWX"; // 24 chars vs the sample's 14
-  const html = await generateRgcHtml({ vouchers: [{ codes: [long, long, long], validUntil: "2027-01-17" }] });
+  const html = await generateRgcHtml({ vouchers: [{ codes: [long, long, long], validFrom: "2026-12-16", validUntil: "2027-01-17" }] });
   const slot = GEOMETRY.barcodes[0];
   const maxLen = (11 * (slot.sampleCode.length + 3) + 2) * slot.module;
   const d = /<path d="(M[^"]+)"/.exec(html.slice(html.indexOf('class="rgc-voucher"')))[1];
@@ -102,7 +110,9 @@ test("a longer code is narrowed to fit the sample's barcode length", async () =>
 
 test("terms: printed wording read from the sample", () => {
   assert.equal(RGC_DEFAULT_TERMS.length, 4);
-  assert.match(RGC_DEFAULT_TERMS[0], /^Use one discount per purchase/);
+  assert.match(RGC_DEFAULT_TERMS[0], /^One redemption per day, in order:/);
+  // the designer wrapped this bullet over two lines; it is one bullet
+  assert.equal(RGC_DEFAULT_TERMS[3], "Valid only on regular priced items, not on items already on promotion or are non-discountable.");
   assert.equal(GEOMETRY.terms.stars.length, 2);
   assert.equal(GEOMETRY.terms.stars[0].length, 2);
 });
