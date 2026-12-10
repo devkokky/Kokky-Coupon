@@ -181,7 +181,9 @@ def elements(page, frame):
 # the element; compared as-is.
 ARTWORK = {
     "title (artwork)": fitz.Rect(80, 8, 220, 44),
-    "1st visit tag (artwork)": fitz.Rect(50, 49, 78, 61),
+    # (not the "visit" tags: those are enlarged on purpose, see
+    # VISIT_TAG_SCALE in build_rgc_background.py)
+    "logo (artwork)": fitz.Rect(26, 10, 72, 46),
 }
 
 

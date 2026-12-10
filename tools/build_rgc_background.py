@@ -55,6 +55,13 @@ SHEET_SLOTS = [
     (23.239, 371.076), (206.239, 371.076), (389.239, 371.076),
 ]
 
+# The "1st/2nd/3rd visit" tags, enlarged on request so they read more easily
+# in print (1 = as designed). Each tag (its two pill shapes and its glyphs) is
+# scaled about its own centre and moved down a little, into the clear yellow
+# below it; nothing else in the artwork moves.
+VISIT_TAG_SCALE = 1.4
+VISIT_TAG_TOP_SHIFT = -0.75  # pt the tag's top edge moves (negative = up)
+
 # Near-black used for the barcodes and codes in the sample.
 INK = (0.013, 0.019, 0.02)
 YELLOW = (0.993, 0.82, 0.053)
@@ -94,6 +101,46 @@ def ink_rows(page, rect, dpi=1200):
     on = np.where(cov > 0.02)[0]
     sc = dpi / 72
     return rect.y0 + (on[0] + 1 - cov[on[0]]) / sc, rect.y0 + (on[-1] + cov[on[-1]]) / sc
+
+
+def enlarge_visit_tags(svg, spans, to_land):
+    """Scales each "Nth visit" tag in the exported SVG by VISIT_TAG_SCALE.
+    A tag is a navy pill ring, a white pill and its glyphs (<use> elements at
+    the tag's font size); each gets the same scale-about-centre transform put
+    in front of its own."""
+    if VISIT_TAG_SCALE == 1:
+        return svg
+    import re
+    tags = [s for s in spans if "visit" in "".join(c["c"] for c in s["chars"])]
+    if len(tags) != 3:
+        sys.exit(f"Expected 3 visit tags, found {len(tags)}")
+    size = tags[0]["size"]
+    lines = svg.split("\n")
+    ring_re = re.compile(r'^<path transform="matrix\(1,0,0,-1,([-\d.]+),([-\d.]+)\)" d="M0 0H-16C-18.068 0-19.75-1.682')
+    white_re = re.compile(r'^<path transform="matrix\(1,0,0,-1,([-\d.]+),([-\d.]+)\)" d="M0 0C-1.861 0-3.375 1.514')
+    glyph_re = re.compile(r'^<use data-text="[^"]*" xlink:href="[^"]+" transform="matrix\(%s,0,0,-%s,([-\d.]+),([-\d.]+)\)"'
+                          % (re.escape(f"{size:.4f}".rstrip("0")), re.escape(f"{size:.4f}".rstrip("0"))))
+    rings = [(i, float(m.group(1)), float(m.group(2))) for i, l in enumerate(lines) if (m := ring_re.match(l))]
+    whites = [i for i, l in enumerate(lines) if white_re.match(l)]
+    glyphs = [(i, float(m.group(1))) for i, l in enumerate(lines) if (m := glyph_re.match(l))]
+    if len(rings) != 3 or len(whites) != 3 or len(glyphs) != 3 * len("1st visit"):
+        sys.exit(f"Visit tags: found {len(rings)} rings, {len(whites)} pills, {len(glyphs)} glyphs")
+    S = VISIT_TAG_SCALE
+    done = 0
+    for ri, rx, ry in rings:
+        # ring path: x from rx-19.75 to rx+3.75, y from ry to ry+7.5 (flipped)
+        x0, x1, y0, y1 = rx - 19.75, rx + 3.75, ry, ry + 7.5
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        h = y1 - y0
+        ncy = y0 + VISIT_TAG_TOP_SHIFT + S * h / 2  # new centre: top edge shifted
+        pre = f"matrix({S},0,0,{S},{cx - S * cx:.4f},{ncy - S * cy:.4f}) "
+        members = [ri] + [w for w in whites if abs(w - ri) < 3] + [g for g, gx in glyphs if x0 < gx < x1]
+        if len(members) != 2 + len("1st visit"):
+            sys.exit(f"Visit tag at x {cx:.1f}: {len(members)} parts")
+        for k in members:
+            lines[k] = lines[k].replace('transform="', 'transform="' + pre, 1)
+        done += len(members)
+    return "\n".join(lines)
 
 
 def main():
@@ -361,7 +408,7 @@ def main():
     removed = len(lines) - len(kept)
     if removed != ink_count or ink_hex in "\n".join(kept):
         sys.exit(f"Expected to remove {ink_count} barcode marks, removed {removed}")
-    svg = "\n".join(kept)
+    svg = enlarge_visit_tags("\n".join(kept), spans, to_land)
     with open(os.path.join(RGC, "bg.svg"), "w") as f:
         f.write(svg)
 
